@@ -30,9 +30,10 @@ jobs:
           gh release download bundle --repo "$GITHUB_REPOSITORY" --pattern '*.bin'
           openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:BUNDLE_KEY -in bundle.bin | tar xzf - -C bundle
           openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:BUNDLE_KEY -in changes.bin | tar xzf - -C bundle
+          openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:BUNDLE_KEY -in patch.bin | tar xzf - -C bundle
 
       - name: Fetch the toolchain
-        if: matrix.script == 'ios'
+        if: matrix.part == 'touch'
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh run download 52981198952 --repo "$GITHUB_REPOSITORY" --dir bundle/tools
