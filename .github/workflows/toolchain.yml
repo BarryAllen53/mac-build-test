@@ -1,0 +1,47 @@
+name: Toolchain
+
+on: workflow_dispatch
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [macos, ios]
+    runs-on: macos-26
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: samtupy/nvgt
+          ref: 83b0a8ed544c2d7de1eee34eb5b291b2aa7706b1
+
+      - name: Build
+        env:
+          TARGET: ${{ matrix.target }}
+        run: |
+          set -euo pipefail
+          python3 -m venv venv
+          source venv/bin/activate
+          pip3 -q install scons
+          skip="no_legacy_sound_plugin=1 no_redis_plugin=1 no_systemd_notify_plugin=1 no_test_plugin_plugin=1"
+          if [ "$TARGET" = ios ]; then
+            scons target=ios no_shared_plugins=1 static_phonon_plugin=1 $skip 2>&1 | tail -60
+            ls -la iosdev/lib release/stub
+          else
+            sed -i '' 's/, "-arch", "x86_64"\]/]/g' SConstruct
+            scons no_stubs=1 $skip 2>&1 | tail -60
+            ls -la release release/lib
+          fi
+
+      - name: Pack
+        run: tar czf toolchain.tgz release
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: toolchain-${{ matrix.target }}
+          path: toolchain.tgz
+          retention-days: 7
