@@ -1,6 +1,11 @@
 name: Test
 
-on: workflow_dispatch
+on:
+  workflow_dispatch:
+    inputs:
+      parts:
+        type: string
+        required: true
 
 permissions:
   contents: read
@@ -10,15 +15,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - os: macos-15
-            part: play
-          - os: macos-26
-            part: play
-          - os: macos-15
-            part: phone
-          - os: macos-26
-            part: sounds
+        include: ${{ fromJSON(inputs.parts) }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 25
     steps:
@@ -34,7 +31,7 @@ jobs:
           openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:BUNDLE_KEY -in changes.bin | tar xzf - -C bundle
 
       - name: Run it
-        run: bash bundle/run.sh ${{ matrix.part }}
+        run: bash bundle/${{ matrix.script }}.sh ${{ matrix.part }}
 
       - name: Lock the results
         if: always()
