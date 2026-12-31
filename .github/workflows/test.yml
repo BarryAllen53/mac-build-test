@@ -1,0 +1,49 @@
+name: Test
+
+on: workflow_dispatch
+
+permissions:
+  contents: read
+
+jobs:
+  mac:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-14
+            extra: none
+          - os: macos-15
+            extra: phone
+          - os: macos-26
+            extra: none
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    steps:
+      - name: Fetch the build
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BUNDLE_KEY: ${{ secrets.BUNDLE_KEY }}
+        run: |
+          set -euo pipefail
+          mkdir bundle
+          gh release download bundle --repo "$GITHUB_REPOSITORY" --pattern bundle.bin
+          openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:BUNDLE_KEY -in bundle.bin | tar xzf - -C bundle
+
+      - name: Run it
+        run: bash bundle/run.sh ${{ matrix.extra }}
+
+      - name: Lock the results
+        if: always()
+        env:
+          BUNDLE_KEY: ${{ secrets.BUNDLE_KEY }}
+        run: |
+          set -euo pipefail
+          tar czf - -C bundle/out . | openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -salt -pass env:BUNDLE_KEY -out results.bin
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: results-${{ matrix.os }}
+          path: results.bin
+          retention-days: 1
