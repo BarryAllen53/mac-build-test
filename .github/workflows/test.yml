@@ -11,12 +11,14 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - os: macos-14
-            extra: none
           - os: macos-15
-            extra: phone
+            part: play
           - os: macos-26
-            extra: none
+            part: play
+          - os: macos-15
+            part: phone
+          - os: macos-26
+            part: sounds
     runs-on: ${{ matrix.os }}
     timeout-minutes: 25
     steps:
@@ -27,11 +29,12 @@ jobs:
         run: |
           set -euo pipefail
           mkdir bundle
-          gh release download bundle --repo "$GITHUB_REPOSITORY" --pattern bundle.bin
+          gh release download bundle --repo "$GITHUB_REPOSITORY" --pattern '*.bin'
           openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:BUNDLE_KEY -in bundle.bin | tar xzf - -C bundle
+          openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:BUNDLE_KEY -in changes.bin | tar xzf - -C bundle
 
       - name: Run it
-        run: bash bundle/run.sh ${{ matrix.extra }}
+        run: bash bundle/run.sh ${{ matrix.part }}
 
       - name: Lock the results
         if: always()
@@ -44,6 +47,6 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: results-${{ matrix.os }}
+          name: results-${{ matrix.os }}-${{ matrix.part }}
           path: results.bin
           retention-days: 1
